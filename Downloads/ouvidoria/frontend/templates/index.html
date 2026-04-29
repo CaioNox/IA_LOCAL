@@ -1,0 +1,956 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sistema de Ouvidoria</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@300;400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --azul:        #1C3F6E;
+  --azul-mid:    #2B5EA7;
+  --azul-claro:  #D6E4F0;
+  --verde:       #1E8449;
+  --verde-claro: #D5F5E3;
+  --amarelo:     #D4AC0D;
+  --amarelo-bg:  #FEF9E7;
+  --vermelho:    #C0392B;
+  --vermelho-bg: #FDECEA;
+  --cinza-bg:    #F4F6F9;
+  --cinza-borda: #DDE3EC;
+  --texto:       #1A2332;
+  --texto-sec:   #556070;
+  --branco:      #FFFFFF;
+  --sombra:      0 1px 3px rgba(28,63,110,.10), 0 4px 12px rgba(28,63,110,.06);
+  --sombra-hover:0 4px 16px rgba(28,63,110,.15);
+  --radius:      6px;
+  --mono: 'IBM Plex Mono', monospace;
+  --sans: 'IBM Plex Sans', sans-serif;
+}
+
+body { font-family: var(--sans); background: var(--cinza-bg); color: var(--texto); font-size: 14px; line-height: 1.6; }
+
+/* ─── Layout ─────────────────────────────────────── */
+.layout { display: flex; height: 100vh; overflow: hidden; }
+
+/* ─── Sidebar ─────────────────────────────────────── */
+.sidebar {
+  width: 220px; min-width: 220px;
+  background: var(--azul);
+  display: flex; flex-direction: column;
+  padding: 0;
+  border-right: 1px solid rgba(255,255,255,.08);
+}
+.sidebar-logo {
+  padding: 20px 20px 16px;
+  border-bottom: 1px solid rgba(255,255,255,.1);
+}
+.sidebar-logo .org { font-size: 11px; color: rgba(255,255,255,.5); letter-spacing: .08em; text-transform: uppercase; margin-bottom: 2px; }
+.sidebar-logo .title { font-size: 15px; font-weight: 600; color: #fff; line-height: 1.3; }
+
+nav { flex: 1; padding: 12px 0; overflow-y: auto; }
+.nav-section { font-size: 10px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: rgba(255,255,255,.35); padding: 12px 20px 4px; }
+.nav-item {
+  display: flex; align-items: center; gap: 10px;
+  padding: 9px 20px; cursor: pointer;
+  color: rgba(255,255,255,.7); font-size: 13px; font-weight: 400;
+  border-left: 3px solid transparent;
+  transition: all .15s;
+}
+.nav-item:hover { background: rgba(255,255,255,.06); color: #fff; }
+.nav-item.active { background: rgba(255,255,255,.1); color: #fff; border-left-color: #5B9BD5; font-weight: 500; }
+.nav-icon { font-size: 16px; width: 20px; text-align: center; }
+.badge {
+  margin-left: auto; background: var(--vermelho); color: #fff;
+  font-size: 10px; font-weight: 600; padding: 1px 6px; border-radius: 10px;
+}
+
+.sidebar-footer {
+  padding: 14px 20px;
+  border-top: 1px solid rgba(255,255,255,.08);
+  font-size: 11px; color: rgba(255,255,255,.35);
+}
+
+/* ─── Main ─────────────────────────────────────────── */
+.main { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+
+.topbar {
+  background: var(--branco); border-bottom: 1px solid var(--cinza-borda);
+  padding: 0 24px; height: 52px;
+  display: flex; align-items: center; gap: 16px;
+}
+.topbar-title { font-size: 15px; font-weight: 600; color: var(--azul); flex: 1; }
+.btn { display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border-radius: var(--radius); border: none; cursor: pointer; font-family: var(--sans); font-size: 13px; font-weight: 500; transition: all .15s; }
+.btn-primary { background: var(--azul-mid); color: #fff; }
+.btn-primary:hover { background: var(--azul); }
+.btn-outline { background: transparent; border: 1px solid var(--cinza-borda); color: var(--texto-sec); }
+.btn-outline:hover { border-color: var(--azul-mid); color: var(--azul-mid); }
+.btn-success { background: var(--verde); color: #fff; }
+.btn-success:hover { filter: brightness(1.1); }
+.btn-danger  { background: var(--vermelho); color: #fff; }
+
+.content { flex: 1; overflow-y: auto; padding: 24px; }
+
+/* ─── Painel ─────────────────────────────────────── */
+.painel { display: none; }
+.painel.ativo { display: block; }
+
+/* ─── Cards de resumo ────────────────────────────── */
+.cards-resumo { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 24px; }
+.card-resumo {
+  background: var(--branco); border-radius: var(--radius); padding: 16px 18px;
+  border: 1px solid var(--cinza-borda); box-shadow: var(--sombra);
+}
+.card-resumo .label { font-size: 11px; font-weight: 500; text-transform: uppercase; letter-spacing: .07em; color: var(--texto-sec); margin-bottom: 4px; }
+.card-resumo .valor { font-size: 28px; font-weight: 600; font-family: var(--mono); color: var(--azul); line-height: 1; }
+.card-resumo .sub   { font-size: 11px; color: var(--texto-sec); margin-top: 4px; }
+.card-resumo.verde .valor { color: var(--verde); }
+.card-resumo.amarelo .valor { color: var(--amarelo); }
+.card-resumo.vermelho .valor { color: var(--vermelho); }
+
+/* ─── Tabela manifestações ───────────────────────── */
+.card {
+  background: var(--branco); border-radius: var(--radius);
+  border: 1px solid var(--cinza-borda); box-shadow: var(--sombra);
+  overflow: hidden; margin-bottom: 20px;
+}
+.card-header {
+  padding: 14px 18px; border-bottom: 1px solid var(--cinza-borda);
+  display: flex; align-items: center; gap: 10px;
+}
+.card-header h2 { font-size: 14px; font-weight: 600; flex: 1; }
+
+.filtros { display: flex; gap: 10px; padding: 14px 18px; border-bottom: 1px solid var(--cinza-borda); background: #FAFBFD; flex-wrap: wrap; }
+.filtro-group { display: flex; flex-direction: column; gap: 3px; }
+.filtro-group label { font-size: 11px; font-weight: 500; color: var(--texto-sec); }
+.filtro-group select, .filtro-group input {
+  padding: 5px 10px; border: 1px solid var(--cinza-borda); border-radius: var(--radius);
+  font-family: var(--sans); font-size: 13px; color: var(--texto);
+  background: var(--branco); outline: none; min-width: 140px;
+}
+.filtro-group select:focus, .filtro-group input:focus { border-color: var(--azul-mid); }
+
+table { width: 100%; border-collapse: collapse; }
+thead th {
+  text-align: left; padding: 10px 14px;
+  font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase;
+  color: var(--texto-sec); background: #FAFBFD;
+  border-bottom: 1px solid var(--cinza-borda);
+}
+tbody tr { border-bottom: 1px solid #F0F2F6; transition: background .1s; }
+tbody tr:hover { background: #F7F9FC; }
+tbody td { padding: 10px 14px; font-size: 13px; vertical-align: middle; }
+.td-protocolo { font-family: var(--mono); font-size: 12px; font-weight: 500; color: var(--azul); }
+.td-tipo { font-size: 12px; }
+
+.tag {
+  display: inline-block; padding: 2px 8px; border-radius: 4px;
+  font-size: 11px; font-weight: 500;
+}
+.tag-reclamacao  { background: var(--vermelho-bg); color: var(--vermelho); }
+.tag-sugestao    { background: var(--verde-claro);  color: var(--verde); }
+.tag-denuncia    { background: #FDE8D8; color: #C0600A; }
+.tag-solicitacao { background: var(--azul-claro);   color: var(--azul); }
+.tag-elogio      { background: #EDE7F6; color: #6A1B9A; }
+
+.status { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 500; }
+.status::before { content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%; }
+.status-pendente::before  { background: var(--amarelo); }
+.status-respondida::before { background: var(--verde); }
+.status-prazo::before     { background: var(--vermelho); }
+.status-pendente  { color: #7D6608; }
+.status-respondida { color: var(--verde); }
+.status-prazo     { color: var(--vermelho); }
+
+.prazo-ok     { color: var(--texto-sec); font-size: 12px; }
+.prazo-alerta { color: var(--amarelo);   font-size: 12px; font-weight: 600; }
+.prazo-vencido { color: var(--vermelho); font-size: 12px; font-weight: 600; }
+
+.btn-acao { padding: 4px 10px; font-size: 12px; border-radius: 4px; border: 1px solid var(--cinza-borda); background: var(--branco); cursor: pointer; color: var(--azul-mid); font-weight: 500; transition: all .15s; }
+.btn-acao:hover { background: var(--azul-mid); color: #fff; border-color: var(--azul-mid); }
+
+/* ─── Modal de resposta ──────────────────────────── */
+.modal-overlay {
+  display: none; position: fixed; inset: 0;
+  background: rgba(10,20,40,.45); z-index: 100;
+  align-items: center; justify-content: center;
+}
+.modal-overlay.aberto { display: flex; }
+.modal {
+  background: var(--branco); border-radius: 8px;
+  width: 860px; max-width: 95vw; max-height: 90vh;
+  display: flex; flex-direction: column;
+  box-shadow: 0 20px 60px rgba(0,0,0,.25);
+}
+.modal-header {
+  padding: 16px 22px; border-bottom: 1px solid var(--cinza-borda);
+  display: flex; align-items: center; gap: 12px;
+}
+.modal-header h3 { font-size: 15px; font-weight: 600; flex: 1; }
+.modal-close { background: none; border: none; cursor: pointer; font-size: 20px; color: var(--texto-sec); padding: 2px 6px; border-radius: 4px; }
+.modal-close:hover { background: var(--cinza-borda); }
+.modal-body { flex: 1; overflow-y: auto; padding: 20px 22px; display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+
+.secao-label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; color: var(--texto-sec); margin-bottom: 8px; }
+.secao-box { background: #FAFBFD; border: 1px solid var(--cinza-borda); border-radius: var(--radius); padding: 14px; }
+.campo-info { margin-bottom: 10px; }
+.campo-info:last-child { margin-bottom: 0; }
+.campo-info .ci-label { font-size: 11px; color: var(--texto-sec); margin-bottom: 1px; }
+.campo-info .ci-valor { font-size: 13px; font-weight: 500; }
+.campo-info .ci-valor.mono { font-family: var(--mono); color: var(--azul); }
+
+.texto-manifestacao {
+  background: var(--branco); border: 1px solid var(--cinza-borda); border-radius: var(--radius);
+  padding: 12px 14px; font-size: 13px; line-height: 1.65; color: var(--texto);
+  max-height: 200px; overflow-y: auto; margin-top: 8px;
+}
+
+.resposta-area {
+  width: 100%; min-height: 220px; resize: vertical;
+  border: 1px solid var(--cinza-borda); border-radius: var(--radius);
+  padding: 12px 14px; font-family: var(--sans); font-size: 13px; color: var(--texto);
+  line-height: 1.65; outline: none; margin-top: 8px;
+}
+.resposta-area:focus { border-color: var(--azul-mid); }
+
+.ia-loading {
+  display: flex; align-items: center; gap: 8px;
+  font-size: 12px; color: var(--texto-sec); margin-top: 6px;
+}
+.spinner { width: 14px; height: 14px; border: 2px solid var(--cinza-borda); border-top-color: var(--azul-mid); border-radius: 50%; animation: spin .7s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* Tramitação timeline */
+.timeline { padding: 0; list-style: none; }
+.timeline li {
+  position: relative; padding-left: 24px; padding-bottom: 16px;
+  border-left: 2px solid var(--cinza-borda);
+  margin-left: 8px;
+}
+.timeline li:last-child { border-left-color: transparent; padding-bottom: 0; }
+.timeline li::before {
+  content: ''; position: absolute; left: -6px; top: 4px;
+  width: 10px; height: 10px; border-radius: 50%;
+  background: var(--azul-claro); border: 2px solid var(--azul-mid);
+}
+.tl-data   { font-size: 11px; color: var(--texto-sec); font-family: var(--mono); }
+.tl-orgao  { font-size: 13px; font-weight: 500; color: var(--azul); }
+.tl-acao   { font-size: 12px; color: var(--texto-sec); }
+
+.modal-footer {
+  padding: 14px 22px; border-top: 1px solid var(--cinza-borda);
+  display: flex; gap: 10px; justify-content: flex-end; align-items: center;
+}
+.modal-footer .msg { flex: 1; font-size: 12px; color: var(--verde); font-weight: 500; }
+
+/* ─── Painel relatório ───────────────────────────── */
+.relatorio-acoes { display: flex; gap: 12px; margin-bottom: 20px; flex-wrap: wrap; }
+.relatorio-acoes .card-acao {
+  flex: 1; min-width: 200px;
+  background: var(--branco); border: 1px solid var(--cinza-borda);
+  border-radius: var(--radius); padding: 18px; cursor: pointer;
+  transition: all .15s; box-shadow: var(--sombra);
+  display: flex; flex-direction: column; gap: 6px;
+}
+.relatorio-acoes .card-acao:hover { box-shadow: var(--sombra-hover); border-color: var(--azul-mid); }
+.card-acao .ca-icon { font-size: 24px; }
+.card-acao .ca-title { font-size: 14px; font-weight: 600; color: var(--azul); }
+.card-acao .ca-desc  { font-size: 12px; color: var(--texto-sec); }
+
+/* ─── Painel tramitações ─────────────────────────── */
+.tram-filtros { display: flex; gap: 10px; margin-bottom: 16px; align-items: flex-end; }
+.tram-filtros input { flex: 1; padding: 8px 12px; border: 1px solid var(--cinza-borda); border-radius: var(--radius); font-size: 13px; font-family: var(--sans); outline: none; }
+.tram-filtros input:focus { border-color: var(--azul-mid); }
+
+/* Toast */
+.toast {
+  position: fixed; bottom: 24px; right: 24px; z-index: 999;
+  background: var(--azul); color: #fff; padding: 12px 18px;
+  border-radius: var(--radius); font-size: 13px; font-weight: 500;
+  box-shadow: 0 4px 20px rgba(0,0,0,.25);
+  transform: translateY(80px); opacity: 0; transition: all .3s;
+}
+.toast.visivel { transform: translateY(0); opacity: 1; }
+.toast.erro { background: var(--vermelho); }
+.toast.ok   { background: var(--verde); }
+
+/* Loading state */
+.loading-row td { text-align: center; padding: 40px; color: var(--texto-sec); font-size: 13px; }
+</style>
+</head>
+<body>
+
+<div class="layout">
+
+  <!-- ─── Sidebar ─────────────────────────────────────── -->
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <div class="org">Governo Federal</div>
+      <div class="title">Sistema de<br>Ouvidoria</div>
+    </div>
+    <nav>
+      <div class="nav-section">Principal</div>
+      <div class="nav-item active" onclick="irPara('dashboard')">
+        <span class="nav-icon">◉</span> Dashboard
+      </div>
+      <div class="nav-item" onclick="irPara('manifestacoes')">
+        <span class="nav-icon">☰</span> Manifestações
+        <span class="badge" id="badge-pendentes">0</span>
+      </div>
+      <div class="nav-section">Registros</div>
+      <div class="nav-item" onclick="irPara('tramitacoes')">
+        <span class="nav-icon">⇄</span> Tramitações
+      </div>
+      <div class="nav-item" onclick="irPara('relatorio')">
+        <span class="nav-icon">↓</span> Relatórios
+      </div>
+      <div class="nav-section">Config</div>
+      <div class="nav-item" onclick="irPara('templates')">
+        <span class="nav-icon">⊞</span> Templates IA
+      </div>
+    </nav>
+    <div class="sidebar-footer">v1.0.0 · fala.br + SEI</div>
+  </aside>
+
+  <!-- ─── Main ─────────────────────────────────────────── -->
+  <div class="main">
+
+    <div class="topbar">
+      <div class="topbar-title" id="topbar-title">Dashboard</div>
+      <button class="btn btn-outline" onclick="sincronizar()">⟳ Sincronizar</button>
+      <button class="btn btn-primary" onclick="irPara('manifestacoes')">+ Ver Fila</button>
+    </div>
+
+    <div class="content">
+
+      <!-- ── Dashboard ─────────────────────────────── -->
+      <div id="painel-dashboard" class="painel ativo">
+        <div class="cards-resumo">
+          <div class="card-resumo">
+            <div class="label">Total Geral</div>
+            <div class="valor" id="res-total">—</div>
+            <div class="sub">todos os registros</div>
+          </div>
+          <div class="card-resumo amarelo">
+            <div class="label">Pendentes</div>
+            <div class="valor" id="res-pendentes">—</div>
+            <div class="sub">aguardando resposta</div>
+          </div>
+          <div class="card-resumo verde">
+            <div class="label">Respondidas</div>
+            <div class="valor" id="res-respondidas">—</div>
+            <div class="sub">este mês</div>
+          </div>
+          <div class="card-resumo">
+            <div class="label">Hoje</div>
+            <div class="valor" id="res-hoje">—</div>
+            <div class="sub">recebidas hoje</div>
+          </div>
+        </div>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:14px;">
+          <div class="card">
+            <div class="card-header"><h2>Por tipo de manifestação</h2></div>
+            <div style="padding:16px;" id="chart-tipo">
+              <div style="color:var(--texto-sec); font-size:13px; text-align:center; padding:20px;">Carregando...</div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-header"><h2>Por órgão de origem</h2></div>
+            <div style="padding:16px;" id="chart-orgao">
+              <div style="color:var(--texto-sec); font-size:13px; text-align:center; padding:20px;">Carregando...</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── Manifestações ─────────────────────────── -->
+      <div id="painel-manifestacoes" class="painel">
+        <div class="card">
+          <div class="card-header">
+            <h2>Fila de Manifestações</h2>
+            <button class="btn btn-outline" onclick="carregarManifestacoes()">⟳ Atualizar</button>
+          </div>
+          <div class="filtros">
+            <div class="filtro-group">
+              <label>Situação</label>
+              <select id="fil-situacao" onchange="carregarManifestacoes()">
+                <option value="">Todas</option>
+                <option value="1">Em tramitação</option>
+                <option value="2">Respondida</option>
+              </select>
+            </div>
+            <div class="filtro-group">
+              <label>Data início</label>
+              <input type="date" id="fil-inicio" onchange="carregarManifestacoes()">
+            </div>
+            <div class="filtro-group">
+              <label>Data fim</label>
+              <input type="date" id="fil-fim" onchange="carregarManifestacoes()">
+            </div>
+          </div>
+          <div style="overflow-x:auto;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Protocolo</th>
+                  <th>Tipo</th>
+                  <th>Órgão Origem</th>
+                  <th>Recebido em</th>
+                  <th>Prazo</th>
+                  <th>Situação</th>
+                  <th>Ação</th>
+                </tr>
+              </thead>
+              <tbody id="tbody-manifestacoes">
+                <tr class="loading-row"><td colspan="7">Carregando manifestações...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── Tramitações ───────────────────────────── -->
+      <div id="painel-tramitacoes" class="painel">
+        <div class="card">
+          <div class="card-header"><h2>Cadeia de Tramitações</h2></div>
+          <div class="filtros">
+            <div class="filtro-group" style="flex:1;">
+              <label>Buscar por protocolo</label>
+              <input type="text" id="busca-protocolo" placeholder="Ex: 00123.456/2025-01" onkeyup="if(event.key==='Enter') buscarTramitacao()">
+            </div>
+            <button class="btn btn-primary" onclick="buscarTramitacao()" style="align-self:flex-end;">Buscar</button>
+          </div>
+          <div style="padding:16px;" id="resultado-tramitacao">
+            <div style="color:var(--texto-sec); font-size:13px; text-align:center; padding:30px;">
+              Digite um protocolo para ver a cadeia de tramitação completa
+            </div>
+          </div>
+        </div>
+        <div class="card" style="margin-top:16px;">
+          <div class="card-header"><h2>Últimas tramitações registradas</h2></div>
+          <div style="overflow-x:auto;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Protocolo</th><th>Tipo</th><th>Recebido</th><th>Respondido</th><th>Responsável</th><th>Órgão Atual</th>
+                </tr>
+              </thead>
+              <tbody id="tbody-tramitacoes">
+                <tr class="loading-row"><td colspan="6">Carregando...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── Relatório ─────────────────────────────── -->
+      <div id="painel-relatorio" class="painel">
+        <div class="relatorio-acoes">
+          <div class="card-acao" onclick="baixarRelatorio('diario')">
+            <div class="ca-icon">📅</div>
+            <div class="ca-title">Relatório Diário</div>
+            <div class="ca-desc">Manifestações recebidas e respondidas hoje. Exporta em Excel.</div>
+          </div>
+          <div class="card-acao" onclick="abrirModalMensal()">
+            <div class="ca-icon">📊</div>
+            <div class="ca-title">Relatório Mensal</div>
+            <div class="ca-desc">Consolidado do mês com todas as tramitações. Exporta em Excel.</div>
+          </div>
+          <div class="card-acao" onclick="baixarRelatorio('mensal')">
+            <div class="ca-icon">📋</div>
+            <div class="ca-title">Relatório Mês Atual</div>
+            <div class="ca-desc">Exporta o mês corrente diretamente. Planilha completa.</div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header"><h2>Histórico de relatórios gerados</h2></div>
+          <div style="padding:24px; text-align:center; color:var(--texto-sec); font-size:13px;">
+            Os arquivos Excel são gerados e baixados automaticamente.<br>Eles ficam salvos na pasta <code style="font-family:var(--mono); background:#F0F2F6; padding:2px 6px; border-radius:3px;">dados/</code> do sistema.
+          </div>
+        </div>
+      </div>
+
+      <!-- ── Templates ─────────────────────────────── -->
+      <div id="painel-templates" class="painel">
+        <div class="card">
+          <div class="card-header"><h2>Templates de Resposta (IA)</h2></div>
+          <div style="padding:20px;">
+            <p style="font-size:13px; color:var(--texto-sec); margin-bottom:16px;">
+              Faça upload da planilha Excel com os templates de resposta. A planilha deve ter duas colunas:
+              <strong>TipoManifestacao</strong> e <strong>Template</strong>.
+            </p>
+            <div style="border:2px dashed var(--cinza-borda); border-radius:8px; padding:32px; text-align:center; background:#FAFBFD;">
+              <div style="font-size:32px; margin-bottom:8px;">📎</div>
+              <div style="font-size:14px; font-weight:500; margin-bottom:4px;">Arraste o arquivo Excel aqui</div>
+              <div style="font-size:12px; color:var(--texto-sec); margin-bottom:16px;">ou clique para selecionar</div>
+              <input type="file" id="input-template" accept=".xlsx,.xls" style="display:none" onchange="uploadTemplate(this)">
+              <button class="btn btn-primary" onclick="document.getElementById('input-template').click()">Selecionar arquivo .xlsx</button>
+            </div>
+            <div id="templates-carregados" style="margin-top:16px; display:none;">
+              <div class="secao-label" style="margin-bottom:8px;">Templates disponíveis</div>
+              <div id="lista-templates" style="display:flex; flex-wrap:wrap; gap:8px;"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /content -->
+  </div><!-- /main -->
+</div><!-- /layout -->
+
+<!-- ─── Modal de Resposta ─────────────────────────────── -->
+<div class="modal-overlay" id="modal-overlay">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>Responder Manifestação</h3>
+      <span style="font-family:var(--mono); font-size:12px; color:var(--texto-sec);" id="modal-protocolo"></span>
+      <button class="modal-close" onclick="fecharModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <!-- Coluna esquerda: dados + tramitação -->
+      <div>
+        <div class="secao-label">Dados da Manifestação</div>
+        <div class="secao-box">
+          <div class="campo-info">
+            <div class="ci-label">Protocolo</div>
+            <div class="ci-valor mono" id="md-protocolo">—</div>
+          </div>
+          <div class="campo-info">
+            <div class="ci-label">Tipo</div>
+            <div class="ci-valor" id="md-tipo">—</div>
+          </div>
+          <div class="campo-info">
+            <div class="ci-label">Órgão de origem</div>
+            <div class="ci-valor" id="md-orgao">—</div>
+          </div>
+          <div class="campo-info">
+            <div class="ci-label">Data de recebimento</div>
+            <div class="ci-valor" id="md-data">—</div>
+          </div>
+          <div class="campo-info">
+            <div class="ci-label">Prazo de resposta</div>
+            <div class="ci-valor" id="md-prazo">—</div>
+          </div>
+        </div>
+
+        <div class="secao-label" style="margin-top:16px;">Texto da Manifestação</div>
+        <div class="texto-manifestacao" id="md-texto">—</div>
+
+        <div class="secao-label" style="margin-top:16px;">Cadeia de Tramitação (SEI)</div>
+        <ul class="timeline" id="md-timeline">
+          <li><div class="tl-data">—</div><div class="tl-orgao">Carregando...</div></li>
+        </ul>
+      </div>
+
+      <!-- Coluna direita: resposta IA -->
+      <div>
+        <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px;">
+          <div class="secao-label" style="margin:0;">Rascunho de Resposta (IA)</div>
+          <button class="btn btn-outline" style="padding:4px 10px; font-size:12px;" onclick="gerarRascunho()">⚡ Gerar com IA</button>
+        </div>
+        <div class="ia-loading" id="ia-loading" style="display:none;">
+          <div class="spinner"></div> Gerando rascunho com IA...
+        </div>
+        <textarea class="resposta-area" id="area-resposta" placeholder="Clique em 'Gerar com IA' para criar o rascunho automaticamente, ou digite a resposta aqui."></textarea>
+
+        <div style="margin-top:12px;">
+          <div class="secao-label" style="margin-bottom:6px;">Responsável</div>
+          <input type="text" id="input-responsavel" value="Equipe de Ouvidoria"
+            style="width:100%; padding:7px 10px; border:1px solid var(--cinza-borda); border-radius:var(--radius); font-family:var(--sans); font-size:13px; outline:none;">
+        </div>
+        <div style="margin-top:10px;">
+          <div class="secao-label" style="margin-bottom:6px;">Nº do processo SEI</div>
+          <input type="text" id="input-sei" placeholder="Ex: 12.1.000000077-4"
+            style="width:100%; padding:7px 10px; border:1px solid var(--cinza-borda); border-radius:var(--radius); font-family:var(--mono); font-size:13px; outline:none;">
+        </div>
+        <div style="margin-top:10px;">
+          <label style="display:flex; align-items:center; gap:8px; font-size:13px; cursor:pointer;">
+            <input type="checkbox" id="chk-resolvida" checked>
+            Demanda resolvida
+          </label>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <div class="msg" id="modal-msg"></div>
+      <button class="btn btn-outline" onclick="fecharModal()">Cancelar</button>
+      <button class="btn btn-success" onclick="enviarResposta()">✓ Aprovar e Enviar</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ─── Estado global ────────────────────────────────────────────────────────
+const estado = {
+  painelAtual: 'dashboard',
+  manifestacaoAberta: null,
+};
+
+// ─── Navegação ─────────────────────────────────────────────────────────────
+function irPara(painel) {
+  document.querySelectorAll('.painel').forEach(p => p.classList.remove('ativo'));
+  document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
+
+  document.getElementById('painel-' + painel).classList.add('ativo');
+  document.querySelectorAll('.nav-item').forEach(i => {
+    if (i.textContent.toLowerCase().includes(painel.substring(0,5))) i.classList.add('active');
+  });
+
+  const titulos = {
+    dashboard: 'Dashboard', manifestacoes: 'Fila de Manifestações',
+    tramitacoes: 'Tramitações', relatorio: 'Relatórios', templates: 'Templates IA'
+  };
+  document.getElementById('topbar-title').textContent = titulos[painel] || painel;
+  estado.painelAtual = painel;
+
+  if (painel === 'dashboard')    carregarResumo();
+  if (painel === 'manifestacoes') carregarManifestacoes();
+  if (painel === 'tramitacoes')  carregarUltimasTramitacoes();
+  if (painel === 'templates')    carregarTemplates();
+}
+
+// ─── API calls ────────────────────────────────────────────────────────────
+async function api(path, opts = {}) {
+  try {
+    const r = await fetch('/api' + path, {
+      headers: { 'Content-Type': 'application/json' },
+      ...opts,
+    });
+    if (!r.ok) {
+      const err = await r.text();
+      throw new Error(err);
+    }
+    return await r.json();
+  } catch(e) {
+    toast(e.message || 'Erro de comunicação', 'erro');
+    throw e;
+  }
+}
+
+// ─── Dashboard ────────────────────────────────────────────────────────────
+async function carregarResumo() {
+  try {
+    const d = await api('/relatorio/resumo');
+    document.getElementById('res-total').textContent      = d.total_geral;
+    document.getElementById('res-pendentes').textContent  = d.pendentes;
+    document.getElementById('res-respondidas').textContent = d.respondidas;
+    document.getElementById('res-hoje').textContent       = d.total_hoje;
+    document.getElementById('badge-pendentes').textContent = d.pendentes;
+
+    renderBarras('chart-tipo',  d.por_tipo,  'var(--azul-mid)');
+    renderBarras('chart-orgao', d.por_orgao, 'var(--verde)');
+  } catch(e) {}
+}
+
+function renderBarras(id, dados, cor) {
+  const el = document.getElementById(id);
+  if (!dados || Object.keys(dados).length === 0) {
+    el.innerHTML = '<div style="color:var(--texto-sec);text-align:center;padding:20px;font-size:13px;">Sem dados ainda</div>';
+    return;
+  }
+  const max = Math.max(...Object.values(dados));
+  el.innerHTML = Object.entries(dados).map(([k, v]) => `
+    <div style="margin-bottom:10px;">
+      <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:3px;">
+        <span style="color:var(--texto);">${k}</span>
+        <span style="font-weight:600;font-family:var(--mono);">${v}</span>
+      </div>
+      <div style="height:6px;background:var(--cinza-borda);border-radius:3px;overflow:hidden;">
+        <div style="height:100%;width:${(v/max*100)}%;background:${cor};border-radius:3px;transition:width .4s;"></div>
+      </div>
+    </div>`).join('');
+}
+
+// ─── Manifestações ─────────────────────────────────────────────────────────
+async function carregarManifestacoes() {
+  const tbody = document.getElementById('tbody-manifestacoes');
+  tbody.innerHTML = '<tr class="loading-row"><td colspan="7">Carregando...</td></tr>';
+  try {
+    const params = new URLSearchParams();
+    const sit = document.getElementById('fil-situacao').value;
+    const ini = document.getElementById('fil-inicio').value;
+    const fim = document.getElementById('fil-fim').value;
+    if (sit) params.set('situacao', sit);
+    if (ini) params.set('data_inicio', ini);
+    if (fim) params.set('data_fim', fim);
+
+    // Tenta API real; se não tiver credenciais, usa dados de exemplo
+    let manifestacoes;
+    try {
+      const r = await api('/manifestacoes/?' + params);
+      manifestacoes = r.lista || r.resultado || r || [];
+    } catch(e) {
+      manifestacoes = dadosExemplo();
+    }
+
+    if (!manifestacoes.length) {
+      tbody.innerHTML = '<tr class="loading-row"><td colspan="7">Nenhuma manifestação encontrada</td></tr>';
+      return;
+    }
+    tbody.innerHTML = manifestacoes.map(m => renderLinha(m)).join('');
+  } catch(e) {
+    tbody.innerHTML = `<tr class="loading-row"><td colspan="7">Erro ao carregar. Verifique as credenciais.</td></tr>`;
+  }
+}
+
+function renderLinha(m) {
+  const prazoClass = calcPrazoClass(m.dataPrazoResposta || m.prazo);
+  const tipo = m.tipoManifestacao?.descricao || m.tipo || 'Não informado';
+  const tagClass = {
+    'reclamação':'tag-reclamacao','reclamacao':'tag-reclamacao',
+    'sugestão':'tag-sugestao','sugestao':'tag-sugestao',
+    'denúncia':'tag-denuncia','denuncia':'tag-denuncia',
+    'elogio':'tag-elogio',
+    'solicitação':'tag-solicitacao','solicitacao':'tag-solicitacao',
+  }[tipo.toLowerCase()] || 'tag-solicitacao';
+
+  const situacao = m.situacaoManifestacao?.descricao || m.situacao || 'Pendente';
+  const stClass = situacao.toLowerCase().includes('respond') ? 'status-respondida' :
+                  situacao.toLowerCase().includes('prazo')   ? 'status-prazo'      : 'status-pendente';
+
+  return `<tr>
+    <td class="td-protocolo">${m.numProtocolo || m.protocolo || '—'}</td>
+    <td><span class="tag ${tagClass}">${tipo}</span></td>
+    <td style="font-size:12px;">${m.ouvidoria?.nome || m.orgaoOrigem || '—'}</td>
+    <td style="font-size:12px; font-family:var(--mono);">${fmtData(m.dataCadastro || m.dataRecebimento)}</td>
+    <td class="${prazoClass}">${fmtData(m.dataPrazoResposta || m.prazo)}</td>
+    <td><span class="status ${stClass}">${situacao}</span></td>
+    <td><button class="btn-acao" onclick="abrirResposta(${JSON.stringify(m).replace(/"/g,"&quot;")})">Responder</button></td>
+  </tr>`;
+}
+
+// ─── Modal de resposta ─────────────────────────────────────────────────────
+function abrirResposta(m) {
+  estado.manifestacaoAberta = m;
+  document.getElementById('modal-protocolo').textContent = m.numProtocolo || m.protocolo || '';
+  document.getElementById('md-protocolo').textContent    = m.numProtocolo || m.protocolo || '—';
+  document.getElementById('md-tipo').textContent         = m.tipoManifestacao?.descricao || m.tipo || '—';
+  document.getElementById('md-orgao').textContent        = m.ouvidoria?.nome || m.orgaoOrigem || '—';
+  document.getElementById('md-data').textContent         = fmtData(m.dataCadastro || m.dataRecebimento);
+  document.getElementById('md-prazo').textContent        = fmtData(m.dataPrazoResposta || m.prazo);
+  document.getElementById('md-texto').textContent        = m.descricao || m.texto || 'Texto não disponível';
+  document.getElementById('area-resposta').value         = '';
+  document.getElementById('modal-msg').textContent       = '';
+  document.getElementById('input-sei').value             = '';
+
+  // Timeline placeholder
+  document.getElementById('md-timeline').innerHTML = `
+    <li><div class="tl-data">${fmtData(m.dataCadastro)}</div>
+        <div class="tl-orgao">${m.ouvidoria?.nome || 'Órgão de origem'}</div>
+        <div class="tl-acao">Manifestação registrada</div></li>
+    <li><div class="tl-data">Em tramitação</div>
+        <div class="tl-orgao">Sua unidade</div>
+        <div class="tl-acao">Aguardando resposta</div></li>`;
+
+  document.getElementById('modal-overlay').classList.add('aberto');
+  gerarRascunho();
+}
+
+function fecharModal() {
+  document.getElementById('modal-overlay').classList.remove('aberto');
+  estado.manifestacaoAberta = null;
+}
+
+async function gerarRascunho() {
+  const m = estado.manifestacaoAberta;
+  if (!m) return;
+  document.getElementById('ia-loading').style.display = 'flex';
+  document.getElementById('area-resposta').value = '';
+  try {
+    const r = await api('/resposta/gerar-rascunho', {
+      method: 'POST',
+      body: JSON.stringify({
+        tipo_manifestacao: m.tipoManifestacao?.descricao || m.tipo || 'Manifestação',
+        texto_manifestacao: m.descricao || m.texto || '',
+        protocolo: m.numProtocolo || m.protocolo || '',
+        orgao_origem: m.ouvidoria?.nome || m.orgaoOrigem || '',
+        data_cadastro: m.dataCadastro || m.dataRecebimento || '',
+      })
+    });
+    document.getElementById('area-resposta').value = r.rascunho || '';
+  } catch(e) {
+    document.getElementById('area-resposta').value = '[Erro ao gerar rascunho. Verifique a chave da API Anthropic e os templates carregados.]';
+  } finally {
+    document.getElementById('ia-loading').style.display = 'none';
+  }
+}
+
+async function enviarResposta() {
+  const m = estado.manifestacaoAberta;
+  if (!m) return;
+  const texto = document.getElementById('area-resposta').value.trim();
+  if (!texto) { toast('Digite ou gere uma resposta antes de enviar.', 'erro'); return; }
+
+  const id = m.id || m.idManifestacao;
+  try {
+    // 1. Envia resposta no fala.br
+    await api(`/manifestacoes/${id}/responder`, {
+      method: 'POST',
+      body: JSON.stringify({
+        texto,
+        tipo_resposta_id: 1,
+        demanda_resolvida: document.getElementById('chk-resolvida').checked,
+      })
+    });
+
+    // 2. Registra no log de tramitações
+    await api('/relatorio/registrar', {
+      method: 'POST',
+      body: JSON.stringify({
+        protocolo: m.numProtocolo || m.protocolo,
+        tipo_manifestacao: m.tipoManifestacao?.descricao || m.tipo,
+        orgao_origem: m.ouvidoria?.nome || m.orgaoOrigem,
+        data_recebimento: m.dataCadastro || m.dataRecebimento,
+        data_prazo: m.dataPrazoResposta || m.prazo,
+        data_resposta: new Date().toISOString().split('T')[0],
+        responsavel: document.getElementById('input-responsavel').value,
+        situacao: 'Respondida',
+        orgao_atual: 'Sua Unidade',
+        numero_sei: document.getElementById('input-sei').value,
+        observacao: '',
+      })
+    });
+
+    document.getElementById('modal-msg').textContent = '✓ Resposta enviada e registrada com sucesso!';
+    toast('Resposta enviada!', 'ok');
+    setTimeout(() => { fecharModal(); carregarManifestacoes(); }, 1500);
+  } catch(e) {}
+}
+
+// ─── Tramitações ──────────────────────────────────────────────────────────
+async function buscarTramitacao() {
+  const protocolo = document.getElementById('busca-protocolo').value.trim();
+  if (!protocolo) return;
+  const el = document.getElementById('resultado-tramitacao');
+  el.innerHTML = '<div style="color:var(--texto-sec);font-size:13px;text-align:center;padding:20px;">Buscando...</div>';
+  try {
+    const r = await api(`/manifestacoes/${protocolo}/tramitacoes`);
+    el.innerHTML = `
+      <div style="margin-bottom:12px;">
+        <strong>${r.protocolo}</strong> — ${r.tipo || ''}
+        <span style="font-size:12px; color:var(--texto-sec);">  ${r.situacao || ''}</span>
+      </div>
+      <ul class="timeline">
+        ${(r.encaminhamentos || []).map(e => `
+          <li>
+            <div class="tl-data">${fmtData(e.data || e.dataEncaminhamento)}</div>
+            <div class="tl-orgao">${e.ouvidoriaDestino?.nome || e.orgao || '—'}</div>
+            <div class="tl-acao">${e.justificativa || 'Encaminhado'}</div>
+          </li>`).join('') || '<li><div class="tl-orgao" style="color:var(--texto-sec);">Nenhum encaminhamento encontrado</div></li>'}
+      </ul>`;
+  } catch(e) {
+    el.innerHTML = '<div style="color:var(--vermelho);font-size:13px;text-align:center;padding:20px;">Protocolo não encontrado</div>';
+  }
+}
+
+async function carregarUltimasTramitacoes() {
+  const tbody = document.getElementById('tbody-tramitacoes');
+  try {
+    const d = await api('/relatorio/dados?limite=20');
+    if (!d.registros.length) {
+      tbody.innerHTML = '<tr class="loading-row"><td colspan="6">Nenhuma tramitação registrada ainda</td></tr>';
+      return;
+    }
+    tbody.innerHTML = d.registros.map(r => `<tr>
+      <td class="td-protocolo">${r.protocolo || '—'}</td>
+      <td>${r.tipo_manifestacao || '—'}</td>
+      <td style="font-size:12px;font-family:var(--mono);">${r.data_recebimento || '—'}</td>
+      <td style="font-size:12px;font-family:var(--mono);">${r.data_resposta || '<span style="color:var(--amarelo)">Pendente</span>'}</td>
+      <td>${r.responsavel || '—'}</td>
+      <td>${r.orgao_atual || '—'}</td>
+    </tr>`).join('');
+  } catch(e) {
+    tbody.innerHTML = '<tr class="loading-row"><td colspan="6">Erro ao carregar</td></tr>';
+  }
+}
+
+// ─── Relatórios ───────────────────────────────────────────────────────────
+function baixarRelatorio(tipo) {
+  const url = `/api/relatorio/${tipo}`;
+  const a = document.createElement('a');
+  a.href = url; a.download = ''; a.click();
+  toast(`Gerando relatório ${tipo}...`);
+}
+
+// ─── Templates ───────────────────────────────────────────────────────────
+async function uploadTemplate(input) {
+  const file = input.files[0];
+  if (!file) return;
+  const form = new FormData();
+  form.append('arquivo', file);
+  try {
+    const r = await fetch('/api/resposta/carregar-templates', { method: 'POST', body: form });
+    const d = await r.json();
+    toast(`${d.mensagem}`, 'ok');
+    carregarTemplates();
+  } catch(e) { toast('Erro ao carregar templates', 'erro'); }
+}
+
+async function carregarTemplates() {
+  try {
+    const d = await api('/resposta/templates');
+    const el = document.getElementById('lista-templates');
+    if (d.total > 0) {
+      document.getElementById('templates-carregados').style.display = 'block';
+      el.innerHTML = d.templates.map(t =>
+        `<span class="tag tag-solicitacao" style="padding:4px 10px;">${t}</span>`).join('');
+    }
+  } catch(e) {}
+}
+
+// ─── Utilitários ─────────────────────────────────────────────────────────
+function fmtData(iso) {
+  if (!iso) return '—';
+  try {
+    return new Date(iso).toLocaleDateString('pt-BR');
+  } catch { return iso; }
+}
+
+function calcPrazoClass(prazo) {
+  if (!prazo) return 'prazo-ok';
+  const diff = Math.floor((new Date(prazo) - new Date()) / 86400000);
+  if (diff < 0) return 'prazo-vencido';
+  if (diff <= 3) return 'prazo-alerta';
+  return 'prazo-ok';
+}
+
+function toast(msg, tipo = '') {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = 'toast visivel ' + (tipo === 'erro' ? 'erro' : tipo === 'ok' ? 'ok' : '');
+  setTimeout(() => el.classList.remove('visivel'), 3000);
+}
+
+function sincronizar() {
+  toast('Sincronizando com fala.br...');
+  if (estado.painelAtual === 'manifestacoes') carregarManifestacoes();
+  else carregarResumo();
+}
+
+// ─── Dados de exemplo (quando API não está configurada) ──────────────────
+function dadosExemplo() {
+  return [
+    { id: 1, numProtocolo: '00123.000456/2025-01', tipoManifestacao: { descricao: 'Reclamação' }, ouvidoria: { nome: 'Ministério da Saúde' }, dataCadastro: '2025-04-25', dataPrazoResposta: '2025-05-05', situacaoManifestacao: { descricao: 'Em tramitação' }, descricao: 'Solicitação de informação sobre o atendimento prestado na UBS.' },
+    { id: 2, numProtocolo: '00123.000457/2025-01', tipoManifestacao: { descricao: 'Sugestão' },   ouvidoria: { nome: 'Ministério da Educação' }, dataCadastro: '2025-04-26', dataPrazoResposta: '2025-05-06', situacaoManifestacao: { descricao: 'Em tramitação' }, descricao: 'Sugiro a implementação de melhorias no sistema de matrículas online.' },
+    { id: 3, numProtocolo: '00123.000458/2025-01', tipoManifestacao: { descricao: 'Denúncia' },   ouvidoria: { nome: 'CGU' }, dataCadastro: '2025-04-20', dataPrazoResposta: '2025-04-28', situacaoManifestacao: { descricao: 'Prazo vencido' }, descricao: 'Denúncia de irregularidade no processo licitatório.' },
+    { id: 4, numProtocolo: '00123.000459/2025-01', tipoManifestacao: { descricao: 'Elogio' },     ouvidoria: { nome: 'INSS' }, dataCadastro: '2025-04-27', dataPrazoResposta: '2025-05-10', situacaoManifestacao: { descricao: 'Em tramitação' }, descricao: 'Elogio ao atendimento prestado pela equipe da agência.' },
+    { id: 5, numProtocolo: '00123.000460/2025-01', tipoManifestacao: { descricao: 'Solicitação' },ouvidoria: { nome: 'ANATEL' }, dataCadastro: '2025-04-28', dataPrazoResposta: '2025-05-08', situacaoManifestacao: { descricao: 'Em tramitação' }, descricao: 'Solicitação de informações sobre cobertura de sinal na região.' },
+  ];
+}
+
+// ─── Init ─────────────────────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', () => {
+  carregarResumo();
+  // Define data padrão no filtro
+  const hoje = new Date().toISOString().split('T')[0];
+  document.getElementById('fil-fim').value = hoje;
+});
+</script>
+</body>
+</html>

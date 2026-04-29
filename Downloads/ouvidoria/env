@@ -1,0 +1,19 @@
+# ─────────────────────────────────────────────
+# Sistema de Ouvidoria — Variáveis de Ambiente
+# Copie este arquivo para .env e preencha
+# ─────────────────────────────────────────────
+
+# fala.br
+FALABR_TOKEN=seu_token_aqui
+
+# SEI (Web Services v4.0)
+SEI_WSDL=http://seu-servidor-sei/sei/controlador_ws.php?servico=sei
+SEI_SIGLA_SISTEMA=OUVIDORIA
+SEI_IDENTIFICACAO=sua_chave_de_acesso_sei
+SEI_ID_UNIDADE=id_da_sua_unidade_sei
+
+# Claude / Anthropic
+ANTHROPIC_API_KEY=sk-ant-...
+
+# Pasta onde as planilhas serão salvas
+PLANILHA_DIR=./dados
