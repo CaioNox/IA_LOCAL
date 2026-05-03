@@ -1,0 +1,36 @@
+version: "3.9"
+
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: ouvidoria-backend
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./backend:/app
+      - ./dados:/app/dados
+
+    env_file:
+      - .env   # 👈 AQUI está a correção principal
+
+    environment:
+      - IA_PROVIDER=gemini
+      - DADOS_DIR=/app/dados
+
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: ouvidoria-frontend
+    ports:
+      - "5173:80"
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+volumes:
+  dados:

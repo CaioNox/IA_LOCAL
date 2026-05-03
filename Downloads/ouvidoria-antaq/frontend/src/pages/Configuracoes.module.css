@@ -1,0 +1,53 @@
+.page { display: flex; flex-direction: column; gap: 16px; max-width: 760px; }
+
+.statusList { padding: 8px 0; }
+
+.statusItem {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--border);
+}
+
+.statusItem:last-child { border-bottom: none; }
+
+.statusLabel {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text);
+}
+
+.statusVal {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text-sec);
+}
+
+.envBox {
+  padding: 14px 18px;
+}
+
+.envPre {
+  background: var(--azul-escuro);
+  color: #A8D8FF;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.7;
+  padding: 16px 18px;
+  border-radius: var(--radius);
+  overflow-x: auto;
+  white-space: pre;
+}
+
+.about {
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--text-sec);
+  line-height: 1.6;
+}
