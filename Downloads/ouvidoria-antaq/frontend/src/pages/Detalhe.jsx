@@ -15,25 +15,29 @@ export default function Detalhe() {
   const { id } = useParams()
   const navigate = useNavigate()
 
-  const [manifestacao, setManifestacao] = useState(null)
-  const [tramitacoes,  setTramitacoes]  = useState(null)
-  const [loading,      setLoading]      = useState(true)
+  const [manifestacao,  setManifestacao]  = useState(null)
+  const [tramitacoes,   setTramitacoes]   = useState(null)
+  const [loading,       setLoading]       = useState(true)
+  const [erro,          setErro]          = useState(null)
 
-  const [rascunho,     setRascunho]     = useState('')
-  const [loadingIA,    setLoadingIA]    = useState(false)
-  const [iaStatus,     setIaStatus]     = useState(null) // 'ok' | 'error'
-  const [resumoIA,     setResumoIA]     = useState('')
+  const [rascunho,      setRascunho]      = useState('')
+  const [loadingIA,     setLoadingIA]     = useState(false)
+  const [iaStatus,      setIaStatus]      = useState(null)
   const [classificacao, setClassificacao] = useState(null)
-  const [enviando,     setEnviando]     = useState(false)
+  const [enviando,      setEnviando]      = useState(false)
 
   useEffect(() => {
+    if (!id || id === 'undefined') {
+      setErro('ID inválido.')
+      setLoading(false)
+      return
+    }
+
     const load = async () => {
+      setLoading(true)
+      setErro(null)
       try {
-        if (!id) {
-          console.error('ID não fornecido!')
-          setLoading(false)
-          return
-        }
+        // Busca detalhe e tramitações em paralelo
         const [m, t] = await Promise.all([
           api.manifestacoes.detalhar(id),
           api.manifestacoes.tramitacoes(id),
@@ -41,11 +45,13 @@ export default function Detalhe() {
         setManifestacao(m)
         setTramitacoes(t)
       } catch (e) {
-        console.error(e)
+        console.error('Erro ao carregar manifestação:', e)
+        setErro(e.message || 'Erro ao carregar manifestação.')
       } finally {
         setLoading(false)
       }
     }
+
     load()
   }, [id])
 
@@ -54,16 +60,16 @@ export default function Detalhe() {
     setLoadingIA(true)
     setIaStatus(null)
     try {
-      const texto = manifestacao.descricao || manifestacao.textoManifestation || ''
-      const tipo  = manifestacao.tipoProcedimento?.nome || manifestacao.tipo || ''
+      const texto = manifestacao.Teor?.DescricaoAtosOuFatos || manifestacao.ResumoSolicitacao || ''
+      const tipo  = manifestacao.TipoManifestacao?.DescTipoManifestacao || ''
 
       const [r, cl] = await Promise.all([
         api.ia.rascunho({
           tipo_manifestacao:  tipo,
           texto_manifestacao: texto,
-          protocolo:          manifestacao.numProtocolo || manifestacao.protocolo,
-          orgao_origem:       manifestacao.ouvidoria?.nome || manifestacao.orgao_origem,
-          data_cadastro:      (manifestacao.dataCadastro || '').slice(0, 10),
+          protocolo:          manifestacao.NumerosProtocolo?.[0] || String(id),
+          orgao_origem:       manifestacao.OuvidoriaDestino?.NomOuvidoria || '',
+          data_cadastro:      manifestacao.DataCadastro || '',
         }),
         api.ia.classificar({ texto, protocolo: String(id) }),
       ])
@@ -73,20 +79,9 @@ export default function Detalhe() {
       setIaStatus('ok')
     } catch (e) {
       setIaStatus('error')
-      console.error(e)
+      console.error('Erro IA:', e)
     } finally {
       setLoadingIA(false)
-    }
-  }
-
-  async function gerarResumo() {
-    const texto = manifestacao?.descricao || manifestacao?.textoManifestation || ''
-    if (!texto) return
-    try {
-      const r = await api.ia.resumir(texto)
-      setResumoIA(r.resumo)
-    } catch (e) {
-      console.error(e)
     }
   }
 
@@ -95,12 +90,12 @@ export default function Detalhe() {
     setEnviando(true)
     try {
       await api.manifestacoes.responder(id, {
-        texto: rascunho,
-        protocolo: manifestacao?.numProtocolo || manifestacao?.protocolo,
-        tipo_manifestacao: manifestacao?.tipoProcedimento?.nome || manifestacao?.tipo,
-        orgao_origem: manifestacao?.ouvidoria?.nome || manifestacao?.orgao_origem,
-        data_recebimento: (manifestacao?.dataCadastro || '').slice(0, 10),
-        data_prazo: (manifestacao?.dataPrazoResposta || '').slice(0, 10),
+        texto:             rascunho,
+        protocolo:         manifestacao?.NumerosProtocolo?.[0] || String(id),
+        tipo_manifestacao: manifestacao?.TipoManifestacao?.DescTipoManifestacao || '',
+        orgao_origem:      manifestacao?.OuvidoriaDestino?.NomOuvidoria || '',
+        data_recebimento:  manifestacao?.DataCadastro || '',
+        data_prazo:        manifestacao?.PrazoAtendimento || '',
         demanda_resolvida: true,
       })
       await api.kanban.mover({
@@ -116,15 +111,19 @@ export default function Detalhe() {
   }
 
   if (loading) return <Spinner />
+  if (erro)    return <div className={styles.erro}>{erro}</div>
   if (!manifestacao) return <div className={styles.erro}>Manifestação não encontrada.</div>
 
-    const protocolo = manifestacao.NumerosProtocolo?.[0] || `#${id}`
-    const tipo      = manifestacao.TipoManifestacao?.DescTipoManifestacao || '—'
-    const orgao     = manifestacao.OuvidoriaDestino?.NomOuvidoria || '—'
-    const prazo     = (manifestacao.PrazoAtendimento || '—').slice(0, 10)
-    const cadastro  = (manifestacao.DataCadastro || '—').slice(0, 10)
-    const situacao  = manifestacao.status_kanban || manifestacao.Situacao?.DescSituacaoManifestacao || 'Recebida'
-    const texto     = manifestacao.Teor?.DescricaoAtosOuFatos || manifestacao.ResumoSolicitacao || '(sem texto)'
+  const protocolo = manifestacao.NumerosProtocolo?.[0] || `#${id}`
+  const tipo      = manifestacao.TipoManifestacao?.DescTipoManifestacao || '—'
+  const orgao     = manifestacao.OuvidoriaDestino?.NomOuvidoria || '—'
+  const prazo     = (manifestacao.PrazoAtendimento || '—').slice(0, 10)
+  const cadastro  = (manifestacao.DataCadastro || '—').slice(0, 10)
+  const situacao  = manifestacao.status_kanban || manifestacao.Situacao?.DescSituacaoManifestacao || 'Recebida'
+  const texto     = manifestacao.Teor?.DescricaoAtosOuFatos || manifestacao.ResumoSolicitacao || '(sem texto)'
+  const municipio = manifestacao.LocalFato?.Municipio?.DescMunicipio
+  const uf        = manifestacao.LocalFato?.Municipio?.Uf?.SigUf
+
   return (
     <div className={styles.page}>
       {/* Header */}
@@ -144,7 +143,6 @@ export default function Detalhe() {
       <div className={styles.grid}>
         {/* Coluna esquerda */}
         <div className={styles.colLeft}>
-          {/* Metadados */}
           <Card>
             <CardHeader title="Informações da Manifestação" icon={FileText} />
             <div className={styles.metaGrid}>
@@ -153,7 +151,21 @@ export default function Detalhe() {
                 <span className={styles.metaValue} style={{ fontFamily: 'var(--font-mono)' }}>{protocolo}</span>
               </div>
               <div className={styles.metaItem}>
-                <span className={styles.metaLabel}>Órgão de Origem</span>
+                <span className={styles.metaLabel}>Tipo</span>
+                <span className={styles.metaValue}>{tipo}</span>
+              </div>
+              <div className={styles.metaItem}>
+                <span className={styles.metaLabel}>Assunto</span>
+                <span className={styles.metaValue}>{manifestacao.Assunto?.DescAssunto || '—'}</span>
+              </div>
+              {manifestacao.SubAssunto && (
+                <div className={styles.metaItem}>
+                  <span className={styles.metaLabel}>Subassunto</span>
+                  <span className={styles.metaValue}>{manifestacao.SubAssunto.DescSubAssunto}</span>
+                </div>
+              )}
+              <div className={styles.metaItem}>
+                <span className={styles.metaLabel}>Órgão Destinatário</span>
                 <span className={styles.metaValue}>{orgao}</span>
               </div>
               <div className={styles.metaItem}>
@@ -161,24 +173,44 @@ export default function Detalhe() {
                 <span className={styles.metaValue}>{cadastro}</span>
               </div>
               <div className={styles.metaItem}>
-                <span className={styles.metaLabel}>Prazo de Resposta</span>
-                <span className={`${styles.metaValue} ${prazo < new Date().toISOString().slice(0,10) ? styles.vencido : ''}`}>{prazo}</span>
+                <span className={styles.metaLabel}>Prazo de Atendimento</span>
+                <span className={`${styles.metaValue} ${prazo < new Date().toISOString().slice(0,10) ? styles.vencido : ''}`}>
+                  {prazo}
+                </span>
               </div>
-              {manifestacao.municipio && (
+              <div className={styles.metaItem}>
+                <span className={styles.metaLabel}>Situação</span>
+                <StatusBadge status={situacao} />
+              </div>
+              {municipio && (
                 <div className={styles.metaItem}>
-                  <span className={styles.metaLabel}>Município</span>
-                  <span className={styles.metaValue}>{manifestacao.municipio} — {manifestacao.uf}</span>
+                  <span className={styles.metaLabel}>Local do Fato</span>
+                  <span className={styles.metaValue}>{municipio} — {uf}</span>
                 </div>
               )}
-              {manifestacao.numero_sei && (
-                <div className={styles.metaItem}>
-                  <span className={styles.metaLabel}>Processo SEI</span>
-                  <span className={styles.metaValue} style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                    {manifestacao.numero_sei}
-                    <ExternalLink size={11} />
-                  </span>
+              {manifestacao.LocalFato?.DescricaoLocalFato && (
+                <div className={styles.metaItem} style={{ gridColumn: '1/-1' }}>
+                  <span className={styles.metaLabel}>Descrição do Local</span>
+                  <span className={styles.metaValue}>{manifestacao.LocalFato.DescricaoLocalFato}</span>
                 </div>
               )}
+              {manifestacao.Tags?.length > 0 && (
+                <div className={styles.metaItem} style={{ gridColumn: '1/-1' }}>
+                  <span className={styles.metaLabel}>Tags</span>
+                  <div className={styles.tags}>
+                    {manifestacao.Tags.map(t => (
+                      <span key={t.IdTag} className={styles.kwTag}>{t.DescTag}</span>
+                    ))}
+                  </div>
+                </div>
+              )}
+              <div className={styles.metaItem}>
+                <span className={styles.metaLabel}>Link externo</span>
+                <a href={manifestacao.LinkManifestacao} target="_blank" rel="noreferrer"
+                   style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 12 }}>
+                  Ver no fala.br <ExternalLink size={11} />
+                </a>
+              </div>
             </div>
           </Card>
 
@@ -188,7 +220,7 @@ export default function Detalhe() {
             <div className={styles.textoBox}>{texto}</div>
           </Card>
 
-          {/* IA — Classificação */}
+          {/* Classificação IA */}
           {classificacao && (
             <Card>
               <CardHeader title="Classificação pela IA" icon={Bot}
@@ -221,7 +253,7 @@ export default function Detalhe() {
             </Card>
           )}
 
-          {/* Tramitações */}
+          {/* Tramitações / Histórico */}
           {tramitacoes?.encaminhamentos?.length > 0 && (
             <Card>
               <CardHeader title="Histórico de Tramitações" icon={Clock} />
@@ -230,9 +262,18 @@ export default function Detalhe() {
                   <div key={i} className={styles.timelineItem}>
                     <div className={styles.timelineDot} />
                     <div className={styles.timelineContent}>
-                      <div className={styles.timelineOrg}>{enc.unidade?.descricao || enc.unidadeDestino?.nome || '—'}</div>
-                      <div className={styles.timelineDate}>{(enc.dataHora || enc.data || '').slice(0, 10)}</div>
-                      {enc.observacao && <div className={styles.timelineObs}>{enc.observacao}</div>}
+                      <div className={styles.timelineOrg}>
+                        {enc.unidadeDestino?.nome || enc.acao || '—'}
+                      </div>
+                      <div className={styles.timelineDate}>
+                        {(enc.dataHora || '').slice(0, 10)}
+                      </div>
+                      {enc.responsavel && (
+                        <div className={styles.timelineObs}>Responsável: {enc.responsavel}</div>
+                      )}
+                      {enc.observacao && (
+                        <div className={styles.timelineObs}>{enc.observacao}</div>
+                      )}
                     </div>
                   </div>
                 ))}

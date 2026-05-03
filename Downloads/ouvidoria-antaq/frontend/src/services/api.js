@@ -21,7 +21,7 @@ export const api = {
       const qs = new URLSearchParams(params).toString()
       return req(`/manifestacoes/?${qs}`)
     },
-    detalhar: (id) => req(`/manifestacoes/${IdManifestacao}`),
+    detalhar: (id) => req(`/manifestacoes/${id}`),
     tramitacoes: (id) => req(`/manifestacoes/${id}/tramitacoes`),
     responder: (id, body) => req(`/manifestacoes/${id}/responder`, {
       method: 'POST', body: JSON.stringify(body),
